@@ -1,0 +1,29 @@
+{
+  "name": "cv11_D_pt32_pad_normfull",
+  "config": {
+    "dataset": "cv11",
+    "backend": "pt",
+    "model": null,
+    "precision": "fp32",
+    "pad": 170000,
+    "norm": "full",
+    "mask": 0,
+    "bs": 64,
+    "limit": null
+  },
+  "n": 2894,
+  "wer_orig": 23.88,
+  "wer_strict": 18.88,
+  "cer_strict": 6.52,
+  "eval_seconds": 129.6,
+  "env": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cu124",
+    "transformers": "4.48.2",
+    "tensorrt": "10.7.0",
+    "onnxruntime": "1.20.2",
+    "onnx": "1.17.0",
+    "gpu": "NVIDIA A100 80GB PCIe",
+    "cuda": "12.4"
+  }
+}

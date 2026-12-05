@@ -1,0 +1,242 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx}
+\usepackage[utf8]{inputenc}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\begin{document}
+
+\title{Where Did the Accuracy Go?\\Auditing a TensorRT Deployment of Hindi wav2vec~2.0 Speech Recognition}
+
+\author{\IEEEauthorblockN{Ojasva Saxena}
+\IEEEauthorblockA{\todo{affiliation}}}
+
+\maketitle
+
+\begin{abstract}
+Accuracy losses after converting a speech recognition model to an optimized inference runtime are routinely
+attributed to reduced numerical precision. We audit one such case: a TensorRT FP16 deployment of the Hindi
+IndicWav2Vec model whose word error rate (WER) on the Common Voice~11 Hindi test set rose from 23.86 to 35.87.
+Changing one factor at a time, we show that neither TensorRT nor FP16 caused the loss. The engine was fed
+waveforms without the per-utterance normalization the model was trained with; this alone raises WER by 10.8
+points in plain FP32 PyTorch (8.6 points on Kathbath), and the original engine recovers a WER of 23.86 once its
+input is normalized. With matched preprocessing, a dynamic-shape TensorRT FP16 engine is within 0.04 WER of the
+FP32 reference on both test sets. We also document three engineering issues that surface when such a model is
+deployed with dynamic shapes---a TensorRT compiler failure on the attention-mask computation, a multi-second
+reconfiguration cost on every input-shape change, and a silent CPU fallback in ONNX Runtime---with fixes, and we
+report speed against a correctly matched baseline: end to end, TensorRT FP16 is 2.4$\times$ faster than FP16
+PyTorch at batch size~1 but only 1.2$\times$ faster with batches of~16. Code and results are released at
+\todo{repository URL}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+speech recognition, wav2vec 2.0, TensorRT, ONNX Runtime, inference optimization, evaluation, Hindi
+\end{IEEEkeywords}
+
+% ======================================================================================================
+\section{Introduction}
+Self-supervised speech encoders such as wav2vec~2.0~\cite{baevski2020wav2vec} fine-tuned with
+CTC~\cite{graves2006ctc} are a common choice for speech recognition in languages with limited labelled data,
+including Indian languages~\cite{javed2022indicwav2vec}. Deploying them efficiently usually means exporting to
+ONNX and compiling with an inference runtime such as TensorRT~\cite{tensorrt} or ONNX
+Runtime~\cite{onnxruntime}, often with FP16 arithmetic~\cite{micikevicius2018mixed}. When accuracy drops after
+such a conversion, the natural suspects are reduced precision and kernel-level graph rewrites, and the drop is
+often accepted as the price of speed.
+
+This paper audits one concrete deployment of the Hindi IndicWav2Vec model. In an earlier engineering exercise,
+the model was exported to ONNX, compiled to a TensorRT FP16 engine, and evaluated on the Common Voice~11 Hindi
+test set~\cite{ardila2020commonvoice}: the engine was about twice as fast, but WER rose from 23.86 to 35.87.
+We re-run that pipeline and isolate every difference between the baseline and the engine, one at a time.
+
+\textbf{Contributions.}
+(1)~A one-factor-at-a-time audit (Table~\ref{tab:accuracy}) showing that the entire 12-point WER gap comes from
+missing input normalization, not from TensorRT or FP16; it reproduces the original numbers to within 0.1--0.3 WER
+and confirms the effect on a second test set (Kathbath~\cite{javed2023indicsuperb}).
+(2)~Measurements of secondary factors practitioners routinely change: zero-padding with and without an
+attention mask, FP16, the ONNX export, the decoder, and reference-text cleaning, which alone shifts WER by about
+5 points on Common Voice.
+(3)~Three deployment issues with dynamic shapes and their fixes: a TensorRT 10.7 compiler failure on the
+Hugging Face attention-mask computation, a 3--5\,s reconfiguration cost on every input-shape change, and a silent
+CPU fallback of the ONNX Runtime CUDA provider.
+(4)~Speed measurements against a matched baseline, separating batch-1 latency from batched throughput.
+
+% ======================================================================================================
+\section{Background and Related Work}
+\textbf{Model.} IndicWav2Vec~\cite{javed2022indicwav2vec} pretrains wav2vec~2.0 on Indian-language speech and
+fine-tunes per language with CTC. The Hindi checkpoint we study (\texttt{ai4bharat/indicwav2vec-hindi}) is a
+24-layer, 1024-dimensional encoder with layer-normalized convolutional feature extraction. Its feature extractor
+is configured to normalize every utterance to zero mean and unit variance and to return an attention mask; the
+CTC vocabulary has 68 symbols.
+
+\textbf{Runtimes.} TensorRT compiles an ONNX graph into a hardware-specific engine, fusing layers, selecting
+kernels and optionally lowering precision; engines can have static input shapes or dynamic shapes within an
+optimization profile. ONNX Runtime executes ONNX graphs through execution providers such as CUDA.
+
+\textbf{Evaluation pitfalls.} WER is sensitive to text normalization and to evaluation details that are rarely
+reported; Szyma\'nski et al.~\cite{szymanski2020wer} show that reported WERs often fail to transfer to realistic
+conditions. Our study is a deployment-side instance of the same concern: the measured accuracy difference between
+two runtimes reflected differences in the evaluation pipeline, not in the runtimes.
+
+% ======================================================================================================
+\section{Experimental Setup}
+\textbf{Data.} Common Voice~11 Hindi test split (2{,}894 clips, 1.5--10.6\,s, median 4.7\,s; 4.0\,h), resampled
+from 48 to 16\,kHz exactly as in the original evaluation. Because Common Voice is no longer distributed through
+the Hugging Face Hub, we use a CC0 mirror whose split sizes match the original release exactly. As a second test
+set we use the Hindi validation split of Kathbath~\cite{javed2023indicsuperb} (3{,}151 clips, up to 18.8\,s).
+
+\textbf{Metrics.} We report WER and CER computed with \texttt{jiwer}. WER$_\mathrm{orig}$ applies the original
+reference cleaning (remove everything outside the Devanagari Unicode block), so it is comparable to the
+historical numbers. WER$_\mathrm{strict}$ and CER additionally apply Unicode NFD and remove every character the
+CTC vocabulary cannot emit (e.g.\ the danda and digits), which is the fair target for this model.
+
+\textbf{Protocol.} Unless stated otherwise, every run uses batch size~1 and greedy CTC decoding, so runs differ
+only in the factors listed: runtime (PyTorch~\cite{paszke2019pytorch} via Transformers~\cite{wolf2020transformers},
+ONNX Runtime, TensorRT), precision, input length handling (exact length, zero-padding to the 170{,}000-sample static
+length of the original export, or padding to the next whole second), normalization (none; normalize the real
+samples then pad; or pad then normalize), and whether an attention mask is passed. Reference run~B is FP32
+PyTorch on exact-length, normalized input. Run~A reproduces the original baseline: the Transformers ASR pipeline
+in FP16 on pre-padded audio with batch size~64.
+
+\textbf{Hardware and software.} One NVIDIA A100 80\,GB PCIe GPU (driver 555), PyTorch~2.5.1 (CUDA~12.4),
+Transformers~4.48.2, ONNX~1.17, ONNX Runtime~1.20.2, TensorRT~10.7.0. Engines use builder optimization level~5.
+The static engine is built from the original 1$\times$170k ONNX export; dynamic engines use a profile from
+1$\times$8k to 32$\times$320k samples (optimum 8$\times$100k).
+
+% ======================================================================================================
+\section{Accuracy Audit}
+\input{tables/accuracy}
+
+Table~\ref{tab:accuracy} lists all runs. We first confirm that the historical numbers are reproduced: the
+pipeline setup~(A) gives 23.89 (originally 23.86) and the original static TensorRT engine on the original input~(H)
+gives 35.79 (originally 35.87).
+
+\textbf{Normalization explains the gap.} Removing normalization from the reference (B$\to$C) raises WER from 23.27
+to 34.06 (+10.8) in FP32 PyTorch, with exact-length input and no runtime change. Feeding PyTorch exactly what the
+original engine received---raw audio zero-padded to 170k samples~(E)---gives 36.09, matching the engine's 35.79.
+The ONNX export run in ONNX Runtime on the same input~(G) is identical to PyTorch (36.09). Conversely, the
+original TensorRT FP16 engine, unchanged, scores 23.86 once its input is normalized~(H2), identical to the
+original baseline. The effect replicates on Kathbath, where omitting normalization raises WER from 11.52 to 20.14.
+
+\textbf{Precision and runtime are not the cause.} FP16 PyTorch matches FP32 (F: 23.26 vs.\ 23.27; E2 vs.\ E:
+36.10 vs.\ 36.09). With matched preprocessing, ONNX Runtime~(I), TensorRT FP32~(J) and TensorRT FP16~(K) are
+within 0.04 WER of the reference, and TensorRT FP16 is within 0.02 on Kathbath.
+
+\textbf{Padding.} Zero-padding to a fixed length costs 0.6 WER when the padded signal is normalized as a whole
+(D, the original pipeline's behaviour), 0.14 when only the real samples are normalized but no mask is passed~(D3),
+and nothing with an attention mask (D2: +0.02; padding to whole seconds, B2: 0.00). In TensorRT FP16, padding every
+clip to 170k samples costs 0.23 even with a mask~(K2), whereas whole-second buckets cost 0.04~(K).
+
+\textbf{Decoder.} Installing the beam-search decoder that the original environment could load
+(\texttt{pyctcdecode} without a language model) changes run~A from 23.89 to 24.00; the checkpoint ships no
+language model, so decoding plays no role in the gap.
+
+\textbf{Reference cleaning.} The original cleaning keeps characters the model can never output; scoring against
+references restricted to the model's vocabulary lowers Common Voice WER by about 5 points for every run (e.g.\
+23.27$\to$18.19), while leaving Kathbath unchanged (11.52 vs.\ 11.53), whose transcripts contain no such
+characters. Comparisons across papers that differ in this step are not meaningful.
+
+% ======================================================================================================
+\section{Deployment Issues with Dynamic Shapes}
+A fixed 170k-sample input is wasteful for a corpus with a median clip length of 4.7\,s and cannot serve longer
+audio such as Kathbath's 18.8\,s clips, so we rebuilt the engine with dynamic shapes and an attention mask. Three
+issues arose.
+
+\textbf{Compiler failure on the attention mask.} Exporting the Hugging Face model with an
+\texttt{attention\_mask} input produces a valid ONNX graph that ONNX Runtime executes correctly, but TensorRT~10.7
+fails to build it: every backend strategy aborts with an internal Myelin type-cast error in the subgraph that
+converts the sample-level mask into a frame-level mask (integer sum, scatter, cumulative sum and flip). We replace
+that computation in the exported wrapper with float arithmetic on sequence lengths---applying the convolutional
+length formula $L \leftarrow \lfloor (L-k)/s \rfloor + 1$ per layer and comparing against a frame index---and pass
+the resulting Boolean mask directly to the encoder. The wrapper reproduces the original logits exactly (maximum
+absolute difference 0.0 on a padded batch), and the engine builds in 197\,s (FP32) and 517\,s (FP16).
+
+\textbf{Reconfiguration cost per input shape.} With dynamic shapes, the first inference after
+\emph{any} change of input shape took 3.1\,s (FP16) or 4.8\,s (FP32) on the A100, against 5--10\,ms in steady
+state, and the cost recurred when returning to a previously used shape. Because almost every clip has a
+distinct length, a naive evaluation of the test set would take hours. Keeping one execution context per input
+shape removes the recurring cost: each context sets its shape once. Each context would otherwise reserve
+memory for the largest profile shape (8.4\,GB here), so all contexts share one user-managed device-memory
+block, which is safe because they never run concurrently. Combined with padding to whole seconds plus an
+attention mask, which is lossless (Table~\ref{tab:accuracy}, B2 and K), the test sets need 11 (Common Voice) and
+19 (Kathbath) shapes. ONNX Runtime shows a milder version of the effect: with its default exhaustive cuDNN
+convolution search, the first call costs about 430\,ms and each new shape about 55\,ms, against 12\,ms steady
+state; the heuristic search reduces the per-shape cost to about 17\,ms. PyTorch pays only about 5\,ms on the
+first call at each new length (26--27\,ms against 21\,ms steady state).
+
+\textbf{Silent CPU fallback in ONNX Runtime.} The ONNX Runtime CUDA provider fails to load when cuDNN~9 is not on
+the dynamic-library search path, and the session silently falls back to the CPU provider. In pip-based
+environments, cuDNN is installed as a Python package next to PyTorch rather than system-wide; adding those
+package directories to the library path fixes the issue. Evaluation code should assert that the intended
+provider is active.
+
+% ======================================================================================================
+\section{Speed}
+\input{tables/speed_grid}
+\input{tables/speed_e2e}
+
+We measure (i)~model-only latency and throughput for fixed batch sizes and lengths with GPU-resident inputs, and
+(ii)~end-to-end transcription of the full Common Voice test set, including normalization, host--device copies and
+greedy decoding, at batch size~1 and with length-sorted batches of 16. Each runtime uses its best valid
+configuration: exact lengths for PyTorch and ONNX Runtime, whole-second buckets for TensorRT. Every run starts
+only when no other compute process is on the GPU, and each runtime runs in its own process. Tables report the
+mean of two repeats on the same A100. A third repeat on the second A100 in the same server agrees within 1\% at
+batch size~1 but is up to 1.6$\times$ slower for the largest batches, because that card sustained lower SM
+clocks under load (median 1020 vs.\ 1335\,MHz); we use it only as a consistency check. Earlier runs that
+overlapped other jobs on the GPU are not reported.
+
+\textbf{Batch-1 latency.} TensorRT FP16 is the fastest runtime: 5.4\,ms for a 5\,s clip, 2.6$\times$ faster than
+PyTorch FP16 (14.2\,ms) and 3.8$\times$ faster than the FP32 PyTorch reference (Table~\ref{tab:speed_grid}). For a
+10\,s clip the gain over PyTorch FP16 falls to 2.0$\times$, because PyTorch FP16 at batch size~1 is bound by
+kernel-launch overhead: doubling the clip length leaves its latency almost unchanged (14.2 vs.\ 14.3\,ms).
+TensorRT FP32 is only 8--18\% faster than ONNX Runtime FP32. The static engine is 1.7$\times$ faster than the
+dynamic FP16 engine on comparable input (4.2\,ms for 10.6\,s against 7.2\,ms for 10\,s), the price of supporting
+arbitrary lengths and batch sizes. (The memory column is the peak over all shapes a runtime ran; the static
+engine runs only one.)
+
+\textbf{Batched throughput.} Batching narrows the gap. TensorRT FP16 processes 3218\,s of audio per second at
+batch~8 against 1926 for PyTorch FP16 (1.7$\times$), and 3118 against 2163 at batch~32 with 10\,s clips
+(1.4$\times$).
+
+\textbf{End to end.} On the full Common Voice test set (Table~\ref{tab:speed_e2e}), TensorRT FP16 transcribes at
+689$\times$ real time at batch size~1, 2.4$\times$ faster than PyTorch FP16 and 3.2$\times$ faster than the FP32
+reference, but with length-sorted batches of~16 it is only 1.18$\times$ faster than PyTorch FP16 (1633$\times$
+vs.\ 1384$\times$), as normalization, copies and decoding take a larger share of the time. These are steady-state
+figures. A cold first pass over the data, which includes the per-shape setup of Section~V, takes 56\,s with
+TensorRT FP16, the same as PyTorch FP16 (55\,s), and TensorRT FP32 is the slowest runtime cold (88\,s against
+67\,s for PyTorch FP32). The speedup therefore pays off only in long-running services that amortize the setup
+over many requests, not in one-off batch evaluation.
+
+% ======================================================================================================
+\section{Discussion}
+The case illustrates how a preprocessing step that is implicit in a high-level library becomes explicit---and
+easy to omit---once a model is exported. The Transformers pipeline normalizes audio inside its feature extractor;
+an exported graph contains only the network, so the caller must reproduce the feature extractor exactly. A simple
+check would have caught the error: running the exported model in its original framework on identical inputs (our
+run~E), or the engine on correctly preprocessed inputs (run~H2), before attributing differences to the runtime.
+We suggest that deployment reports state the preprocessing applied to engine inputs, verify the conversion with a
+same-input comparison against the source framework, report the reference-text normalization, and separate
+batch-1 latency from batched throughput when claiming speedups.
+
+\textbf{Limitations.} We study a single model, language family and GPU; greedy decoding without a language model;
+and TensorRT~10.7, whose compiler failure and reconfiguration cost may differ in other versions. Common Voice
+data come from a mirror of the original release. We did not evaluate INT8 quantization.
+
+% ======================================================================================================
+\section{Conclusion}
+The 12-point WER loss attributed to a TensorRT FP16 deployment of Hindi wav2vec~2.0 was caused by missing input
+normalization. With matched preprocessing, TensorRT FP16 is as accurate as the FP32 reference on two test sets,
+and the remaining deployment problems---a compiler failure on the attention mask, per-shape reconfiguration cost,
+and a silent CPU fallback---have simple fixes. The engine's speed advantage is largest at batch size~1
+(2.4$\times$ over FP16 PyTorch end to end) and shrinks to 1.2$\times$ with batching.
+
+% \section*{Acknowledgment}
+% \todo{Disclose AI-assistant use here if the venue requires it.}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

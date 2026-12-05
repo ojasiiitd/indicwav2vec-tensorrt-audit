@@ -1,0 +1,30 @@
+{
+  "name": "kb_K_trt16_dyn_bucket_norm",
+  "config": {
+    "dataset": "kathbath",
+    "backend": "trt",
+    "model": "models/dyn_fp16.engine",
+    "precision": "fp32",
+    "pad": 0,
+    "norm": "real",
+    "mask": 1,
+    "bucket": 16000,
+    "bs": 64,
+    "limit": null
+  },
+  "n": 3151,
+  "wer_orig": 11.54,
+  "wer_strict": 11.54,
+  "cer_strict": 3.31,
+  "eval_seconds": 74.6,
+  "env": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cu124",
+    "transformers": "4.48.2",
+    "tensorrt": "10.7.0",
+    "onnxruntime": "1.20.2",
+    "onnx": "1.17.0",
+    "gpu": "NVIDIA A100 80GB PCIe",
+    "cuda": "12.4"
+  }
+}

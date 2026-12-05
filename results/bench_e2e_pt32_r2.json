@@ -1,0 +1,50 @@
+{
+  "part": "e2e",
+  "backend": "pt32",
+  "tag": "r2",
+  "n": 2894,
+  "audio_s": 14341.0,
+  "bucket": 0,
+  "bs1_pass1": {
+    "wall_s": 67.46,
+    "rtfx": 212.6,
+    "clips_per_s": 42.9,
+    "batch_lat_p50_ms": 22.17,
+    "batch_lat_p95_ms": 32.36,
+    "batch_lat_max_ms": 1300.2
+  },
+  "bs1_pass2": {
+    "wall_s": 64.91,
+    "rtfx": 220.9,
+    "clips_per_s": 44.6,
+    "batch_lat_p50_ms": 22.18,
+    "batch_lat_p95_ms": 29.17,
+    "batch_lat_max_ms": 40.5
+  },
+  "bs16_pass1": {
+    "wall_s": 46.88,
+    "rtfx": 305.9,
+    "clips_per_s": 61.7,
+    "batch_lat_p50_ms": 230.65,
+    "batch_lat_p95_ms": 631.28,
+    "batch_lat_max_ms": 1033.4
+  },
+  "bs16_pass2": {
+    "wall_s": 40.2,
+    "rtfx": 356.8,
+    "clips_per_s": 72.0,
+    "batch_lat_p50_ms": 226.2,
+    "batch_lat_p95_ms": 331.17,
+    "batch_lat_max_ms": 685.5
+  },
+  "env": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cu124",
+    "transformers": "4.48.2",
+    "tensorrt": "10.7.0",
+    "onnxruntime": "1.20.2",
+    "onnx": "1.17.0",
+    "gpu": "NVIDIA A100 80GB PCIe",
+    "cuda": "12.4"
+  }
+}

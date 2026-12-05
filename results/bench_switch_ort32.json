@@ -1,0 +1,37 @@
+{
+  "part": "switch",
+  "backend": "ort32",
+  "tag": "",
+  "EXHAUSTIVE_new_shapes_then_same_ms": [
+    428.7,
+    58.4,
+    55.2,
+    55.7,
+    55.2,
+    55.2,
+    12.1,
+    12.0,
+    12.0
+  ],
+  "HEURISTIC_new_shapes_then_same_ms": [
+    22.3,
+    16.9,
+    16.6,
+    17.9,
+    17.9,
+    17.9,
+    12.1,
+    12.0,
+    12.0
+  ],
+  "env": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cu124",
+    "transformers": "4.48.2",
+    "tensorrt": "10.7.0",
+    "onnxruntime": "1.20.2",
+    "onnx": "1.17.0",
+    "gpu": "NVIDIA A100 80GB PCIe",
+    "cuda": "12.4"
+  }
+}

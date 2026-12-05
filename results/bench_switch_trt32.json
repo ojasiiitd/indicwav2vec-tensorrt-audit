@@ -1,0 +1,43 @@
+{
+  "part": "switch",
+  "backend": "trt32",
+  "tag": "",
+  "single_context_new_shape_ms": [
+    4767.5,
+    4798.0,
+    4776.1,
+    4771.1,
+    4794.1
+  ],
+  "single_context_same_shape_ms": [
+    10.24,
+    10.11,
+    10.1,
+    10.1,
+    10.11
+  ],
+  "per_shape_contexts_alternating_ms": [
+    10.08,
+    8.97,
+    8.92,
+    10.21,
+    10.17,
+    10.21,
+    9.94,
+    8.88,
+    8.85,
+    10.14,
+    10.13,
+    10.18
+  ],
+  "env": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cu124",
+    "transformers": "4.48.2",
+    "tensorrt": "10.7.0",
+    "onnxruntime": "1.20.2",
+    "onnx": "1.17.0",
+    "gpu": "NVIDIA A100 80GB PCIe",
+    "cuda": "12.4"
+  }
+}

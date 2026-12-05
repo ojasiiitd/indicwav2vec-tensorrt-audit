@@ -1,0 +1,95 @@
+{
+  "part": "grid",
+  "backend": "trt32",
+  "tag": "r1",
+  "rows": [
+    {
+      "batch": 1,
+      "samples": 80000,
+      "audio_s": 5.0,
+      "lat_mean_ms": 9.836,
+      "lat_std_ms": 0.024,
+      "lat_p50_ms": 9.831,
+      "lat_p95_ms": 9.852,
+      "lat_p99_ms": 9.891,
+      "clips_per_s": 101.66,
+      "rtfx": 508.3,
+      "gpu_mem_gb": 14.25
+    },
+    {
+      "batch": 8,
+      "samples": 80000,
+      "audio_s": 5.0,
+      "lat_mean_ms": 34.363,
+      "lat_std_ms": 0.144,
+      "lat_p50_ms": 34.39,
+      "lat_p95_ms": 34.625,
+      "lat_p99_ms": 34.67,
+      "clips_per_s": 232.81,
+      "rtfx": 1164.0,
+      "gpu_mem_gb": 14.28
+    },
+    {
+      "batch": 32,
+      "samples": 80000,
+      "audio_s": 5.0,
+      "lat_mean_ms": 126.393,
+      "lat_std_ms": 0.538,
+      "lat_p50_ms": 126.343,
+      "lat_p95_ms": 127.335,
+      "lat_p99_ms": 127.688,
+      "clips_per_s": 253.18,
+      "rtfx": 1265.9,
+      "gpu_mem_gb": 14.3
+    },
+    {
+      "batch": 1,
+      "samples": 160000,
+      "audio_s": 10.0,
+      "lat_mean_ms": 13.527,
+      "lat_std_ms": 0.012,
+      "lat_p50_ms": 13.524,
+      "lat_p95_ms": 13.543,
+      "lat_p99_ms": 13.576,
+      "clips_per_s": 73.93,
+      "rtfx": 739.3,
+      "gpu_mem_gb": 14.3
+    },
+    {
+      "batch": 8,
+      "samples": 160000,
+      "audio_s": 10.0,
+      "lat_mean_ms": 80.762,
+      "lat_std_ms": 0.283,
+      "lat_p50_ms": 80.686,
+      "lat_p95_ms": 81.19,
+      "lat_p99_ms": 81.246,
+      "clips_per_s": 99.06,
+      "rtfx": 990.6,
+      "gpu_mem_gb": 14.31
+    },
+    {
+      "batch": 32,
+      "samples": 160000,
+      "audio_s": 10.0,
+      "lat_mean_ms": 343.218,
+      "lat_std_ms": 39.726,
+      "lat_p50_ms": 312.104,
+      "lat_p95_ms": 395.533,
+      "lat_p99_ms": 397.286,
+      "clips_per_s": 93.24,
+      "rtfx": 932.4,
+      "gpu_mem_gb": 14.33
+    }
+  ],
+  "env": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cu124",
+    "transformers": "4.48.2",
+    "tensorrt": "10.7.0",
+    "onnxruntime": "1.20.2",
+    "onnx": "1.17.0",
+    "gpu": "NVIDIA A100 80GB PCIe",
+    "cuda": "12.4"
+  }
+}

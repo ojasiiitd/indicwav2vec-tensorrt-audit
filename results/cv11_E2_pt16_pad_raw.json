@@ -1,0 +1,29 @@
+{
+  "name": "cv11_E2_pt16_pad_raw",
+  "config": {
+    "dataset": "cv11",
+    "backend": "pt",
+    "model": null,
+    "precision": "fp16",
+    "pad": 170000,
+    "norm": "none",
+    "mask": 0,
+    "bs": 64,
+    "limit": null
+  },
+  "n": 2894,
+  "wer_orig": 36.1,
+  "wer_strict": 31.56,
+  "cer_strict": 14.0,
+  "eval_seconds": 54.9,
+  "env": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cu124",
+    "transformers": "4.48.2",
+    "tensorrt": "10.7.0",
+    "onnxruntime": "1.20.2",
+    "onnx": "1.17.0",
+    "gpu": "NVIDIA A100 80GB PCIe",
+    "cuda": "12.4"
+  }
+}

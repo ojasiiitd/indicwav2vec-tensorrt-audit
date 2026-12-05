@@ -1,0 +1,14 @@
+data/
+models/*.onnx
+models/*.engine
+models/legacy/
+logs/
+__pycache__/
+*.pyc
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.blg
+paper/*.bbl
+paper/build.log
+.DS_Store

@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\caption{End-to-end transcription of the CV11 test set (4.0\,h of audio): normalization, host-device copies, inference and greedy decoding. Steady state (second pass) unless noted; batch-16 runs use length-sorted batches. Cold pass: first pass over the data, including one-off per-shape setup.}
+\label{tab:speed_e2e}
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrr}
+\toprule
+Runtime & p50 (ms) & RTFx B=1 & RTFx B=16 & Cold pass (s) \\
+\midrule
+PyTorch FP32 & 22.5$\pm$0.3 & 218$\pm$3 & 351$\pm$6 & 67$\pm$0 \\
+PyTorch FP16 & 17.4$\pm$2.5 & 288$\pm$39 & 1384$\pm$12 & 55$\pm$6 \\
+ORT FP32 & 18.1$\pm$0.2 & 268$\pm$1 & 750$\pm$21 & 55$\pm$1 \\
+TensorRT FP32 & 11.4$\pm$0.0 & 417$\pm$1 & 832$\pm$0 & 88$\pm$1 \\
+TensorRT FP16 & 6.9$\pm$0.0 & 689$\pm$1 & 1633$\pm$12 & 56$\pm$0 \\
+\bottomrule
+\end{tabular}
+\end{table}

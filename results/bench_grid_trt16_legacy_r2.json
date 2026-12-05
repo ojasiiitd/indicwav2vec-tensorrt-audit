@@ -1,0 +1,30 @@
+{
+  "part": "grid",
+  "backend": "trt16_legacy",
+  "tag": "r2",
+  "rows": [
+    {
+      "batch": 1,
+      "samples": 170000,
+      "audio_s": 10.625,
+      "lat_mean_ms": 4.263,
+      "lat_std_ms": 0.014,
+      "lat_p50_ms": 4.262,
+      "lat_p95_ms": 4.28,
+      "lat_p99_ms": 4.295,
+      "clips_per_s": 234.59,
+      "rtfx": 2492.5,
+      "gpu_mem_gb": 0.91
+    }
+  ],
+  "env": {
+    "python": "3.11.18",
+    "torch": "2.5.1+cu124",
+    "transformers": "4.48.2",
+    "tensorrt": "10.7.0",
+    "onnxruntime": "1.20.2",
+    "onnx": "1.17.0",
+    "gpu": "NVIDIA A100 80GB PCIe",
+    "cuda": "12.4"
+  }
+}
