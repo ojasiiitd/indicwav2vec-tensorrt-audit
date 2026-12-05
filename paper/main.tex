@@ -13,7 +13,7 @@
 \title{Where Did the Accuracy Go?\\Auditing a TensorRT Deployment of Hindi wav2vec~2.0 Speech Recognition}
 
 \author{\IEEEauthorblockN{Ojasva Saxena}
-\IEEEauthorblockA{\todo{affiliation}}}
+\IEEEauthorblockA{Independent Researcher}}
 
 \maketitle
 
@@ -30,7 +30,7 @@ deployed with dynamic shapes---a TensorRT compiler failure on the attention-mask
 reconfiguration cost on every input-shape change, and a silent CPU fallback in ONNX Runtime---with fixes, and we
 report speed against a correctly matched baseline: end to end, TensorRT FP16 is 2.4$\times$ faster than FP16
 PyTorch at batch size~1 but only 1.2$\times$ faster with batches of~16. Code and results are released at
-\todo{repository URL}.
+\url{https://github.com/ojasiiitd/indicwav2vec-tensorrt-audit}.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -233,8 +233,6 @@ and the remaining deployment problems---a compiler failure on the attention mask
 and a silent CPU fallback---have simple fixes. The engine's speed advantage is largest at batch size~1
 (2.4$\times$ over FP16 PyTorch end to end) and shrinks to 1.2$\times$ with batching.
 
-% \section*{Acknowledgment}
-% \todo{Disclose AI-assistant use here if the venue requires it.}
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
