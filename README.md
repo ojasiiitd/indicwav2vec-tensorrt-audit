@@ -1,4 +1,4 @@
-# Where Did the Accuracy Go? Auditing a TensorRT Deployment of Hindi wav2vec 2.0
+# Auditing a TensorRT Deployment of Hindi wav2vec 2.0 Speech Recognition
 
 Code, results and paper source for an audit of a TensorRT FP16 deployment of
 [`ai4bharat/indicwav2vec-hindi`](https://huggingface.co/ai4bharat/indicwav2vec-hindi) whose WER on the
