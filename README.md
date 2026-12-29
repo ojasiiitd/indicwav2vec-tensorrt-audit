@@ -24,6 +24,11 @@ Paper: [`paper/main.pdf`](paper/main.pdf)
 | `src/runners.py` | PyTorch / ONNX Runtime / TensorRT runners (one TensorRT context per input shape, shared device memory) |
 | `src/benchmark.py` | Speed benchmarks: model-only grid, end-to-end transcription, shape-switch cost |
 | `src/make_tables.py` | Builds the LaTeX tables in `paper/tables/` from `results/` |
+| `src/bootstrap.py` | Paired bootstrap confidence intervals for every accuracy run, from the saved hypotheses |
+| `src/loudness.py` | WER difference from the reference, by how loud the recordings are |
+| `src/level_sweep.py`, `level_score.py`, `level_quart.py` | Rescales every clip to a fixed level, transcribes it without normalization, and scores the result |
+| `src/mms_run.py`, `mms_score.py` | The normalization, FP16 and level tests on Meta MMS (Hindi adapter) |
+| `src/whisper_run.py`, `whisper_score.py`, `whisper_std.py` | The same tests on a Whisper small model fine-tuned for Hindi |
 | `scripts/` | The exact sequence of runs (phases 1–3) |
 | `results/` | Per-run metrics (`*.json`), per-utterance hypotheses (`*.preds.jsonl`), `summary.csv`, speed results |
 | `models/*.engine.json` | Build metadata and layer listing of each TensorRT engine |
@@ -51,12 +56,45 @@ Runs G, H and H2 use the static 1×170,000-sample ONNX file from the original de
 Speed tables use repeats 1–2, run on the same GPU. Repeat 3 ran on a second A100 that held lower clocks under load
 and is kept in `results/` as a consistency check.
 
+### Further analysis
+
+These need the prepared data (`src/prepare_data.py`, called by phase 1). `cv11` can be replaced by `kathbath` throughout.
+
+```bash
+mkdir -p analysis
+# From the hypotheses in results/, no GPU needed
+python src/bootstrap.py results
+python src/loudness.py . cv11 C_pt32_nopad_raw          # no normalization
+python src/loudness.py . cv11 K_trt16_dyn_bucket_norm   # TensorRT FP16, normalized input
+
+# Input-level sweep
+python src/level_sweep.py . cv11 analysis
+python src/level_score.py analysis/levels_cv11.jsonl
+python src/level_quart.py analysis/levels_cv11.jsonl
+
+# Two more models (downloads about 3.9 GB for MMS and 1 GB for Whisper)
+python src/mms_run.py . cv11 analysis
+python src/mms_score.py analysis cv11
+python src/whisper_run.py . cv11 analysis
+python src/whisper_score.py analysis cv11
+python src/whisper_std.py analysis cv11                 # relative to Whisper's standard, unnormalized input
+```
+
+`mms_run.py` and `whisper_run.py` accept `<shard>/<number of shards>` as a last argument to split the work, or a clip
+count for a quick test. Their hypotheses are not included in the repository.
+
 ## Data
 
 - Common Voice 11.0 Hindi test set (CC0), via the `regisss/common_voice_11_0_hi` mirror.
 - Kathbath Hindi validation set (CC BY 4.0), `ai4bharat/Kathbath`.
 
 The `*.preds.jsonl` files contain reference transcripts from these datasets alongside model hypotheses.
+
+## Models
+
+- [`ai4bharat/indicwav2vec-hindi`](https://huggingface.co/ai4bharat/indicwav2vec-hindi) (Apache 2.0)
+- [`facebook/mms-1b-all`](https://huggingface.co/facebook/mms-1b-all) (CC BY-NC 4.0)
+- [`vasista22/whisper-hindi-small`](https://huggingface.co/vasista22/whisper-hindi-small) (Apache 2.0)
 
 ## License
 

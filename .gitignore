@@ -3,6 +3,7 @@ models/*.onnx
 models/*.engine
 models/legacy/
 logs/
+analysis/
 __pycache__/
 *.pyc
 paper/*.aux
